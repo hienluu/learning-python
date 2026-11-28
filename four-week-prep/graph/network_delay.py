@@ -49,34 +49,92 @@ from collections import defaultdict
 import heapq
 from math import inf
 
+
+"""
+Bellman-ford implementation
+"""
+def cal_network_delay_bellman_ford(times: list[list[int]], num_nodes: int, start_node: int) -> int:
+    #the nodes are numbered 1 to n, but Python lists start at index 0. 
+    # The +1 lets you use the node number directly as the index
+    dist = [inf] * (num_nodes + 1) # initialize to largest values, positive infinity
+    dist[start_node] = 0 # start node has 0
+    parent:dict[int,int] = {start_node: None}
+
+    """
+      nodes 1 → 2 → 3 → 4      (n = 4, so 3 rounds)
+      times = [[3,4,1], [2,3,1], [1,2,1]]   # listed back to front
+      ┌─────────────┬─────────┬─────────┬─────────┬─────────┐
+      │ after round │ dist[1] │ dist[2] │ dist[3] │ dist[4] │
+      ├─────────────┼─────────┼─────────┼─────────┼─────────┤
+      │ start       │ 0       │ inf     │ inf     │ inf     │
+      ├─────────────┼─────────┼─────────┼─────────┼─────────┤
+      │ 1           │ 0       │ 1       │ inf     │ inf     │
+      ├─────────────┼─────────┼─────────┼─────────┼─────────┤
+      │ 2           │ 0       │ 1       │ 2       │ inf     │
+      ├─────────────┼─────────┼─────────┼─────────┼─────────┤
+      │ 3           │ 0       │ 1       │ 2       │ 3       │
+      └─────────────┴─────────┴─────────┴─────────┴─────────┘
+    """
+    # This is Bellman-Ford. Each round relaxes every edge once, and you need at most n − 1 rounds
+    # because a shortest path never uses more than n − 1 edges
+    for _ in range(num_nodes-1): # iterate through n-1 times
+        changed:bool = False
+        print(f"===> {dist}")
+        for u,v,w in times:
+            #  That reads as: "if going to u first, then taking the edge from u to v, 
+            # is faster than the best time I already have for v, update v
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                parent[v] = u
+                changed = True                
+        if not changed:
+            break
+
+    # finds the largest shortest time across all the real nodes. That's the network delay: the moment the last node receives the signal
+    # dist[1:] is a slice. It makes a new list from index 1 to the end, which leaves out index 0. Slot 0 exists only so node
+    # numbers can be used directly as indexes. It isn't a real node and stays inf forever
+    ans = max(dist[1:])
+    if ans < inf:
+        largest_shortest_node = max(range(1, num_nodes + 1), key=lambda node: dist[node])
+        print_path(parent, largest_shortest_node, dist)
+    return ans if ans < inf else -1
+
 """
 #1 (Eager): Updates dist[v] the moment a shorter path to v is discovered during neighbor exploration. 
 # Because dist holds tentative values, #1 requires a separate done set to know which nodes have been permanently settled
 """
 def cal_network_delay_dijkstra_eager(times: list[list[int]], num_nodes: int, start_node: int) -> int:
+    # build the adjency list u -> [(v,w)...]
     directed_graph = defaultdict(list)
     for u,v,w in times:
-        directed_graph.get[u].append((v,w)) # value is a list of v and w
-
+        directed_graph[u].append((v,w)) # value is a list of v and w
+    
     # bookkeeping stuff
-    dist: dict[int,int] = {start_node, 0}
+    dist: dict[int,int] = {start_node: 0}
     parent: dict[int, int] = {}
     done:set[int] = set()
 
     # queue
-    heap:heapq = [(0, start_node)] # distance, start_node
+    heap:heapq = [(0, start_node, None)] # distance, start_node
 
     while heap:
-        curr_time, curr_node = heapq.heappop(heap)
+        curr_time, curr_node, prev_node = heapq.heappop(heap)
         if curr_node in done:
             continue
 
         done.add(curr_node)
+        parent[curr_node] = prev_node
 
         for v, w in directed_graph[curr_node]:
             if curr_time + w < dist.get(v, inf):
                 dist[v] = curr_time + w
-                heapq.heappush(heap, (curr_time + w, v))
+                heapq.heappush(heap, (curr_time + w, v, curr_node))
+
+    # print path    
+    # key=dist.get: tells max to compare items by a computed value instead of by the item itself. For each node, max
+    # calls dist.get(node) to look up its time and compares those times. It still returns the original key
+    largest_shortest_node = max(dist, key=dist.get) # return the item key w/ the largest value 
+    print_path(parent, largest_shortest_node, dist)
 
     #return max(dist.values()) if len(done) == n else -1
     if len(dist) == num_nodes:
@@ -177,9 +235,22 @@ def test_cal_network_delay_dijkstra(times:list[list[int]], num_nodes:int, start_
     print(f"{'***' * 6} testing network delay {'***' * 6}")
     print(f"times: {times}")
     print(f"num_nodes: {num_nodes} start_node: {start_node}")
+
+    print(f"--------- testing the lazy implementation ---------")
     actual = cal_network_delay_dijkstra_lazy(times, num_nodes, start_node)
     print(f"expected: {expected} actual: {actual}")
     assert actual == expected, f"expected: {expected} actual: {actual}"
+
+    print(f"--------- testing the eager implementation ---------")
+    actual_eager = cal_network_delay_dijkstra_eager(times, num_nodes, start_node)
+    print(f"expected: {expected} actual: {actual_eager}")
+    assert actual_eager == expected, f"expected: {expected} actual: {actual_eager}"
+
+    print(f"--------- testing the bellman_ford implementation ---------")
+    actual_bf = cal_network_delay_bellman_ford(times, num_nodes, start_node)
+    print(f"expected: {expected} actual: {actual_bf}")
+    assert actual_bf == expected, f"expected: {expected} actual: {actual_bf}"
+
 
 if __name__ == "__main__":
     print(f"\n{'>>' * 6} network delay {'<<' * 6}")
