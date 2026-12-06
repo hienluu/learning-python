@@ -33,6 +33,31 @@ Complexity
 import heapq
 import math
 
+def max_path_probability_bellman_ford(n: int, edges: list[list[int]], succProb: list[float], 
+                         start_node: int, end_node:int) -> float:
+    # bookkeeping
+    best: list[float] = [0.0] * n # looking for max, so start with 0
+    best[start_node] = 1.0 # multiplying by 1 leaves a number unchanged
+
+    # relaxing n-1 times
+    for _ in range(n-1):
+        change:bool = False
+        for (from_node,to_node), prob in zip(edges, succProb):
+            # from from_node to to_node
+            if best[from_node] * prob > best[to_node]:
+                best[to_node] =  best[from_node] * prob # greater because we want max value
+                change = True
+
+            # from to_node to from_node
+            if best[to_node] * prob > best[from_node]:  # greater because we want max value
+                best[from_node] = best[to_node] * prob
+                change = True
+        if change == False:
+            break
+
+    return best[end_node]
+
+
 def max_path_probability_dijkstra(n: int, edges: list[list[int]], succProb: list[float], 
                          start_node: int, end_node:int) -> float:
 
@@ -75,10 +100,19 @@ def test_max_path_probability(n: int, edges: list[list[int]], succProb: list[flo
                          start_node: int, end_node:int, expected: float) -> None:
 
     print(f"\n{'>>' * 6} test_max_path_probability {'<<' * 6}")
+    print(f"\n{'^^' * 6} test max_path_probability_dijkstra {'^^' * 6}")
     actual = max_path_probability_dijkstra(n, edges, succProb, start_node, end_node)
     print(f"expected: {expected}, actual: {actual}")
     # tolerance: difference by at most of 1e-9
     assert math.isclose(actual, expected, abs_tol=1e-9), f"got {actual}, expected {expected}"
+
+    print(f"\n{'##' * 6} test max_path_probability_bellman_ford {'##' * 6}")
+    actual_bf = max_path_probability_bellman_ford(n, edges, succProb, start_node, end_node)
+    print(f"expected: {expected}, actual: {actual_bf}")
+    # tolerance: difference by at most of 1e-9
+    assert math.isclose(actual_bf, expected, abs_tol=1e-9), f"got {actual_bf}, expected {expected}"
+
+    print("========= end test_max_path_probability ========\n")
 
 if __name__ == "__main__":
     print(f"{'>>' * 6} path max probability {'<<' * 6}")
